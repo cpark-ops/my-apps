@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>녹취 → 텍스트</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111318">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="녹취텍스트">
 <style>
   :root { --bg:#111318; --card:#1b1e26; --line:#2a2e39; --text:#eef0f4; --sub:#9aa1b1; --red:#ff4d5e; --blue:#4c8dff; --green:#36c98a; }
   * { box-sizing: border-box; }
@@ -54,13 +62,27 @@
   .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#eef0f4; color:#111; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:9; }
   .toast.on { opacity:1; }
   .back { color:var(--sub); font-size:13px; text-decoration:none; }
+  body { padding-top: env(safe-area-inset-top); }
+  .install { display:flex; align-items:center; gap:12px; border-color:#4a2a31; background:#22191c; }
+  .install img { width:48px; height:48px; border-radius:12px; flex:none; }
+  .install .t { flex:1; font-size:14px; line-height:1.45; }
+  .install .t b { display:block; font-size:15px; }
+  .install button { flex:none; border:0; border-radius:10px; padding:11px 14px; background:var(--red); color:#fff; font-size:14px; font-weight:700; }
+  .help { font-size:14px; line-height:1.6; background:#22191c; border:1px solid #4a2a31; border-radius:12px; padding:12px 14px; margin:-4px 0 12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <a class="back" href="../../">← 내 앱 목록</a>
+  <a class="back" id="backLink" href="../../">← 내 앱 목록</a>
   <h1>🎙️ 녹취 → 텍스트</h1>
   <p class="lead">녹음하고 버튼 한 번이면 글로 바꿔 드려요.</p>
+
+  <div class="card install hide" id="installCard">
+    <img src="icon-192.png" alt="">
+    <div class="t"><b>휴대폰에 앱으로 설치</b>홈 화면 아이콘으로 바로 열 수 있어요.</div>
+    <button id="installBtn">📲 설치</button>
+  </div>
+  <div class="help hide" id="installHelp"></div>
 
   <div class="tabs">
     <button data-tab="rec" class="on">녹음 후 변환</button>
@@ -139,6 +161,34 @@ const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.ad
 const pad = n => String(n).padStart(2, '0');
 const fmtTime = s => { s = Math.floor(s); const h = Math.floor(s / 3600); return (h ? h + ':' : '') + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
 const nowStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+/* ---------- 앱으로 설치 ---------- */
+const ua = navigator.userAgent;
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|; wv\)/i.test(ua);
+let installEvt = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (isStandalone) $('backLink').classList.add('hide');
+else $('installCard').classList.remove('hide');
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => {
+  $('installCard').classList.add('hide'); $('installHelp').classList.add('hide');
+  toast('설치 완료! 홈 화면에서 열 수 있어요');
+});
+$('installBtn').onclick = async () => {
+  const help = $('installHelp');
+  if (installEvt) {
+    installEvt.prompt();
+    const r = await installEvt.userChoice; installEvt = null;
+    if (r.outcome === 'accepted') { $('installCard').classList.add('hide'); help.classList.add('hide'); }
+    return;
+  }
+  if (isInApp) help.innerHTML = '지금은 다른 앱 안의 화면이라 설치할 수 없어요.<br>오른쪽 위 메뉴(⋮ 또는 ···)에서 <b>"다른 브라우저로 열기"</b>를 눌러 ' + (isIOS ? '<b>사파리</b>' : '<b>크롬</b>') + '에서 연 뒤 다시 눌러 주세요.';
+  else if (isIOS) help.innerHTML = '① <b>사파리</b>에서 이 화면을 열어요.<br>② 아래쪽 <b>공유 버튼(□↑)</b>을 눌러요.<br>③ <b>"홈 화면에 추가"</b> → 오른쪽 위 <b>"추가"</b>를 눌러요.';
+  else help.innerHTML = '크롬 오른쪽 위 <b>메뉴(⋮)</b>에서 <b>"앱 설치"</b> 또는 <b>"홈 화면에 추가"</b>를 눌러 주세요.<br>(삼성 인터넷은 아래쪽 메뉴 → "현재 페이지 추가" → "홈 화면")';
+  help.classList.remove('hide');
+};
 
 /* ---------- 탭 ---------- */
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
