@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>녹취 → 텍스트</title>
+<style>
+  :root { --bg:#111318; --card:#1b1e26; --line:#2a2e39; --text:#eef0f4; --sub:#9aa1b1; --red:#ff4d5e; --blue:#4c8dff; --green:#36c98a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; -webkit-tap-highlight-color:transparent; }
+  .wrap { max-width:560px; margin:0 auto; padding:16px 16px 40px; }
+  h1 { font-size:21px; margin:4px 0 2px; }
+  .lead { color:var(--sub); font-size:13px; margin:0 0 14px; }
+  .tabs { display:flex; gap:6px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:4px; margin-bottom:14px; }
+  .tabs button { flex:1; border:0; background:none; color:var(--sub); font-size:14px; padding:10px 4px; border-radius:9px; font-weight:600; }
+  .tabs button.on { background:#2b3140; color:var(--text); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .hide { display:none !important; }
+  .center { text-align:center; }
+  .rec-btn { width:112px; height:112px; border-radius:50%; border:6px solid #3a2026; background:var(--red); color:#fff; font-size:17px; font-weight:700; margin:6px auto 10px; display:flex; align-items:center; justify-content:center; }
+  .rec-btn.on { animation:pulse 1.2s infinite; border-color:#5a2a32; }
+  .rec-btn.on::after { content:""; width:34px; height:34px; background:#fff; border-radius:6px; }
+  .rec-btn.on span { display:none; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(255,77,94,.55)} 70%{box-shadow:0 0 0 18px rgba(255,77,94,0)} 100%{box-shadow:0 0 0 0 rgba(255,77,94,0)} }
+  .timer { font-size:30px; font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:1px; }
+  .meter { height:6px; background:#262a35; border-radius:3px; overflow:hidden; margin:10px auto 4px; max-width:260px; }
+  .meter i { display:block; height:100%; width:0; background:var(--green); transition:width .08s; }
+  .hint { color:var(--sub); font-size:13px; line-height:1.5; }
+  .btn { display:block; width:100%; border:0; border-radius:12px; padding:14px; font-size:16px; font-weight:700; color:#fff; background:var(--blue); margin-top:10px; }
+  .btn.gray { background:#2b3140; color:var(--text); font-weight:600; }
+  .btn:disabled { opacity:.45; }
+  .row { display:flex; gap:8px; }
+  .row .btn { flex:1; }
+  .small { padding:10px; font-size:14px; }
+  audio { width:100%; margin-top:6px; }
+  label.file { display:block; text-align:center; border:1px dashed #3a4050; border-radius:12px; padding:13px; color:var(--sub); font-size:14px; margin-top:10px; }
+  label.file input { display:none; }
+  select { width:100%; background:#262a35; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:11px; font-size:15px; margin-top:6px; }
+  .bar { height:8px; background:#262a35; border-radius:4px; overflow:hidden; margin-top:8px; }
+  .bar i { display:block; height:100%; width:0; background:var(--blue); transition:width .2s; }
+  .status { font-size:14px; margin-top:8px; color:var(--sub); min-height:20px; }
+  textarea { width:100%; min-height:200px; background:#0d0f13; color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:16px; line-height:1.6; resize:vertical; font-family:inherit; }
+  .interim { color:#7f879a; }
+  .live-box { min-height:200px; background:#0d0f13; border:1px solid var(--line); border-radius:12px; padding:12px; font-size:16px; line-height:1.6; white-space:pre-wrap; word-break:keep-all; }
+  .h2 { font-size:15px; font-weight:700; margin:0 0 8px; }
+  .item { border-top:1px solid var(--line); padding:12px 0; }
+  .item:first-child { border-top:0; padding-top:0; }
+  .item .meta { color:var(--sub); font-size:12px; margin-bottom:4px; }
+  .item .txt { font-size:15px; line-height:1.55; white-space:pre-wrap; word-break:keep-all; max-height:4.7em; overflow:hidden; }
+  .item.open .txt { max-height:none; }
+  .item .acts { display:flex; gap:6px; margin-top:8px; }
+  .item .acts button { flex:1; border:0; border-radius:9px; padding:9px; background:#2b3140; color:var(--text); font-size:13px; }
+  .empty { color:var(--sub); text-align:center; padding:20px 0; font-size:14px; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#eef0f4; color:#111; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:9; }
+  .toast.on { opacity:1; }
+  .back { color:var(--sub); font-size:13px; text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../../">← 내 앱 목록</a>
+  <h1>🎙️ 녹취 → 텍스트</h1>
+  <p class="lead">녹음하고 버튼 한 번이면 글로 바꿔 드려요.</p>
+
+  <div class="tabs">
+    <button data-tab="rec" class="on">녹음 후 변환</button>
+    <button data-tab="live">실시간 받아쓰기</button>
+    <button data-tab="hist">기록</button>
+  </div>
+
+  <!-- 탭 1: 녹음 후 변환 -->
+  <section id="tab-rec">
+    <div class="card center">
+      <button class="rec-btn" id="recBtn" aria-label="녹음"><span>녹음</span></button>
+      <div class="timer" id="timer">00:00</div>
+      <div class="meter"><i id="meter"></i></div>
+      <div class="hint" id="recHint">빨간 버튼을 누르면 녹음이 시작돼요.</div>
+      <div class="row hide" id="pauseRow"><button class="btn gray small" id="pauseBtn">⏸ 일시정지</button></div>
+      <label class="file">📁 이미 있는 녹음 파일 불러오기
+        <input type="file" id="fileIn" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.mp4">
+      </label>
+    </div>
+
+    <div class="card hide" id="audioCard">
+      <div class="h2" id="audioTitle">녹음 파일</div>
+      <audio id="player" controls></audio>
+      <div class="row"><button class="btn gray small" id="dlAudio">⬇ 녹음 파일 저장</button></div>
+      <div class="hint" style="margin-top:12px">변환 품질</div>
+      <select id="model">
+        <option value="onnx-community/whisper-tiny">빠름 (정확도 낮음 · 약 40MB)</option>
+        <option value="onnx-community/whisper-base" selected>보통 (추천 · 약 80MB)</option>
+        <option value="onnx-community/whisper-small">정확 (느림 · 약 250MB)</option>
+      </select>
+      <button class="btn" id="convBtn">📝 텍스트로 변환</button>
+      <div class="bar hide" id="barWrap"><i id="bar"></i></div>
+      <div class="status" id="status"></div>
+      <div class="hint">처음 한 번은 변환 프로그램을 내려받아요(와이파이 추천). 그다음부터는 바로 돼요. 녹음은 휴대폰 안에서만 처리하고 밖으로 보내지 않아요.</div>
+    </div>
+
+    <div class="card hide" id="resultCard">
+      <div class="h2">변환 결과 <span class="hint">(눌러서 고칠 수 있어요)</span></div>
+      <textarea id="result" placeholder="여기에 글이 나와요"></textarea>
+      <div class="row">
+        <button class="btn gray small" data-act="copy" data-src="result">📋 복사</button>
+        <button class="btn gray small" data-act="share" data-src="result">📤 공유</button>
+        <button class="btn gray small" data-act="txt" data-src="result">⬇ 파일</button>
+      </div>
+      <button class="btn small" id="saveResult">💾 기록에 저장</button>
+    </div>
+  </section>
+
+  <!-- 탭 2: 실시간 받아쓰기 -->
+  <section id="tab-live" class="hide">
+    <div class="card center">
+      <button class="rec-btn" id="liveBtn" aria-label="받아쓰기"><span>시작</span></button>
+      <div class="hint" id="liveHint">말하는 대로 바로 글자로 적어요. 인터넷이 연결돼 있어야 해요.</div>
+    </div>
+    <div class="card">
+      <div class="live-box" id="liveBox"><span class="hint">여기에 받아쓴 글이 나와요.</span></div>
+      <div class="row">
+        <button class="btn gray small" data-act="copy" data-src="live">📋 복사</button>
+        <button class="btn gray small" data-act="share" data-src="live">📤 공유</button>
+        <button class="btn gray small" id="liveClear">🗑 지우기</button>
+      </div>
+      <button class="btn small" id="saveLive">💾 기록에 저장</button>
+    </div>
+  </section>
+
+  <!-- 탭 3: 기록 -->
+  <section id="tab-hist" class="hide">
+    <div class="card" id="histList"></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1800); };
+const pad = n => String(n).padStart(2, '0');
+const fmtTime = s => { s = Math.floor(s); const h = Math.floor(s / 3600); return (h ? h + ':' : '') + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); };
+const nowStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+/* ---------- 탭 ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['rec', 'live', 'hist'].forEach(k => $('tab-' + k).classList.toggle('hide', k !== b.dataset.tab));
+  if (b.dataset.tab === 'hist') renderHist();
+});
+
+/* ---------- 화면 꺼짐 방지 ---------- */
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) {}
+}
+
+/* ---------- 녹음 ---------- */
+let stream, recorder, chunks = [], recStart = 0, recElapsed = 0, timerId, audioCtx, analyser, rafId;
+let audioBlob = null, audioName = '녹음';
+
+$('recBtn').onclick = () => (recorder && recorder.state !== 'inactive') ? stopRec() : startRec();
+$('pauseBtn').onclick = () => {
+  if (!recorder) return;
+  if (recorder.state === 'recording') { recorder.pause(); recElapsed += (Date.now() - recStart) / 1000; $('pauseBtn').textContent = '▶ 이어서 녹음'; $('recHint').textContent = '일시정지됨'; }
+  else if (recorder.state === 'paused') { recorder.resume(); recStart = Date.now(); $('pauseBtn').textContent = '⏸ 일시정지'; $('recHint').textContent = '녹음 중… 끝나면 가운데 버튼을 누르세요.'; }
+};
+
+async function startRec() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('이 브라우저는 녹음을 지원하지 않아요'); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) { toast('마이크 권한을 허용해 주세요'); $('recHint').textContent = '마이크 권한이 필요해요. 주소창 옆 설정에서 허용해 주세요.'; return; }
+  const types = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'];
+  const mime = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+  recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  chunks = [];
+  recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    audioBlob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' });
+    audioName = '녹음 ' + nowStr();
+    showAudio();
+  };
+  recorder.start(1000);
+  recStart = Date.now(); recElapsed = 0;
+  $('recBtn').classList.add('on');
+  $('pauseRow').classList.remove('hide');
+  $('pauseBtn').textContent = '⏸ 일시정지';
+  $('recHint').textContent = '녹음 중… 끝나면 가운데 버튼을 누르세요.';
+  timerId = setInterval(() => {
+    const t = recElapsed + (recorder.state === 'recording' ? (Date.now() - recStart) / 1000 : 0);
+    $('timer').textContent = fmtTime(t);
+  }, 250);
+  // 소리 크기 표시
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 512;
+    src.connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+    const loop = () => {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0; for (const v of data) { const x = (v - 128) / 128; sum += x * x; }
+      $('meter').style.width = Math.min(100, Math.sqrt(sum / data.length) * 400) + '%';
+      rafId = requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (e) {}
+  keepAwake(true);
+}
+
+function stopRec() {
+  if (recorder.state === 'recording') recElapsed += (Date.now() - recStart) / 1000;
+  recorder.stop();
+  stream.getTracks().forEach(t => t.stop());
+  clearInterval(timerId); cancelAnimationFrame(rafId);
+  if (audioCtx) audioCtx.close();
+  $('meter').style.width = '0';
+  $('recBtn').classList.remove('on');
+  $('pauseRow').classList.add('hide');
+  $('recHint').textContent = '녹음 끝! 아래에서 텍스트로 바꿔 보세요.';
+  keepAwake(false);
+}
+
+$('fileIn').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  audioBlob = f; audioName = f.name.replace(/\.[^.]+$/, '');
+  showAudio();
+  e.target.value = '';
+};
+
+function showAudio() {
+  $('audioCard').classList.remove('hide');
+  $('audioTitle').textContent = audioName;
+  $('player').src = URL.createObjectURL(audioBlob);
+  $('status').textContent = '';
+  $('barWrap').classList.add('hide');
+  $('audioCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$('dlAudio').onclick = () => {
+  if (!audioBlob) return;
+  const ext = (audioBlob.type.includes('mp4') ? 'm4a' : audioBlob.type.includes('ogg') ? 'ogg' : audioBlob.type.includes('wav') ? 'wav' : audioBlob.type.includes('mpeg') ? 'mp3' : 'webm');
+  download(audioBlob, (audioName || '녹음') + '.' + ext);
+};
+
+/* ---------- 오디오 → 16kHz 모노 ---------- */
+async function toMono16k(blob) {
+  const buf = await blob.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  const decoded = await new Promise((res, rej) => { const p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej); });
+  ctx.close();
+  const len = Math.max(1, Math.ceil(decoded.duration * 16000));
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const off = new OAC(1, len, 16000);
+  const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+  const r = await off.startRendering();
+  return { audio: r.getChannelData(0), duration: decoded.duration };
+}
+
+/* ---------- 변환 (Whisper, 휴대폰 안에서 처리) ---------- */
+const WORKER_CODE = `
+import * as T from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+T.env.allowLocalModels = false;
+let asr = null, loaded = '';
+self.onmessage = async (e) => {
+  const { model, audio } = e.data;
+  try {
+    if (!asr || loaded !== model) {
+      const files = {};
+      asr = await T.pipeline('automatic-speech-recognition', model, {
+        dtype: 'q8', device: 'wasm',
+        progress_callback: p => {
+          if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total];
+            let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; }
+            self.postMessage({ type: 'load', loaded: a, total: b }); }
+        }
+      });
+      loaded = model;
+    }
+    self.postMessage({ type: 'start' });
+    const opts = { language: 'korean', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5 };
+    let out;
+    try {
+      if (T.WhisperTextStreamer) {
+        let partial = '';
+        opts.streamer = new T.WhisperTextStreamer(asr.tokenizer, { skip_prompt: true, skip_special_tokens: true,
+          callback_function: t => { partial += t; self.postMessage({ type: 'partial', text: partial }); } });
+      }
+      out = await asr(audio, opts);
+    } catch (err) {
+      delete opts.streamer;
+      out = await asr(audio, opts);
+    }
+    const text = Array.isArray(out) ? out.map(o => o.text).join(' ') : out.text;
+    self.postMessage({ type: 'done', text });
+  } catch (err) {
+    self.postMessage({ type: 'error', message: String(err && err.message || err) });
+  }
+};`;
+let worker = null, busy = false, convTimer, lastSavedId = null;
+
+function getWorker() {
+  if (!worker) worker = new Worker(URL.createObjectURL(new Blob([WORKER_CODE], { type: 'text/javascript' })), { type: 'module' });
+  return worker;
+}
+
+$('convBtn').onclick = async () => {
+  if (!audioBlob || busy) return;
+  busy = true; $('convBtn').disabled = true;
+  const st = $('status');
+  st.textContent = '녹음을 읽는 중…';
+  let data;
+  try { data = await toMono16k(audioBlob); }
+  catch (e) { st.textContent = '이 파일은 읽을 수 없어요. 다른 형식(m4a, mp3, wav)으로 시도해 주세요.'; busy = false; $('convBtn').disabled = false; return; }
+
+  const w = getWorker();
+  $('barWrap').classList.remove('hide'); $('bar').style.width = '0';
+  st.textContent = '변환 프로그램 준비 중…';
+  const t0 = Date.now();
+  keepAwake(true);
+  w.onmessage = e => {
+    const m = e.data;
+    if (m.type === 'load') {
+      const pct = Math.round(m.loaded / m.total * 100);
+      $('bar').style.width = pct + '%';
+      st.textContent = `처음 한 번 내려받는 중… ${pct}% (${(m.loaded / 1048576).toFixed(0)}MB / ${(m.total / 1048576).toFixed(0)}MB)`;
+    } else if (m.type === 'start') {
+      $('bar').style.width = '100%';
+      const est = Math.max(10, Math.round(data.duration * ($('model').value.includes('small') ? 1.5 : $('model').value.includes('tiny') ? 0.3 : 0.6)));
+      const s0 = Date.now();
+      clearInterval(convTimer);
+      convTimer = setInterval(() => { st.textContent = `글로 바꾸는 중… ${fmtTime((Date.now() - s0) / 1000)} 지남 (녹음 ${fmtTime(data.duration)}, 예상 약 ${fmtTime(est)}) · 화면을 켜 두세요`; }, 500);
+      $('resultCard').classList.remove('hide');
+      $('result').value = '';
+    } else if (m.type === 'partial') {
+      $('result').value = m.text.trim();
+    } else if (m.type === 'done') {
+      clearInterval(convTimer);
+      const text = (m.text || '').trim();
+      $('result').value = text;
+      st.textContent = text ? `✅ 변환 완료 (${fmtTime((Date.now() - t0) / 1000)} 걸림) · 기록에 저장했어요` : '말소리를 찾지 못했어요.';
+      $('barWrap').classList.add('hide');
+      if (text) lastSavedId = saveHist({ title: audioName, text, source: '녹음 변환' });
+      busy = false; $('convBtn').disabled = false; keepAwake(false);
+      $('resultCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (m.type === 'error') {
+      clearInterval(convTimer);
+      st.textContent = '⚠️ 변환하지 못했어요: ' + m.message + ' — 인터넷 연결을 확인하거나 "빠름"으로 다시 해 보세요.';
+      $('barWrap').classList.add('hide');
+      busy = false; $('convBtn').disabled = false; keepAwake(false);
+      worker.terminate(); worker = null;
+    }
+  };
+  w.postMessage({ model: $('model').value, audio: data.audio }, [data.audio.buffer]);
+};
+
+$('saveResult').onclick = () => {
+  const text = $('result').value.trim(); if (!text) return toast('저장할 글이 없어요');
+  lastSavedId = saveHist({ id: lastSavedId, title: audioName, text, source: '녹음 변환' });
+  toast('기록에 저장했어요');
+};
+
+/* ---------- 실시간 받아쓰기 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const isAndroid = /Android/i.test(navigator.userAgent);
+let rec = null, liveOn = false, liveFinal = '', liveSession = '', liveInterim = '';
+
+if (!SR) $('liveHint').textContent = '이 브라우저는 실시간 받아쓰기를 지원하지 않아요. 크롬이나 사파리로 열거나 "녹음 후 변환"을 써 주세요.';
+
+function renderLive() {
+  const box = $('liveBox');
+  const fin = (liveFinal + liveSession).trim();
+  if (!fin && !liveInterim) { box.innerHTML = '<span class="hint">여기에 받아쓴 글이 나와요.</span>'; return; }
+  box.textContent = fin + (fin ? ' ' : '');
+  if (liveInterim) { const s = document.createElement('span'); s.className = 'interim'; s.textContent = liveInterim; box.appendChild(s); }
+}
+
+function startLive() {
+  if (!SR) return toast('실시간 받아쓰기를 지원하지 않는 브라우저예요');
+  liveOn = true;
+  $('liveBtn').classList.add('on');
+  $('liveHint').textContent = '듣고 있어요… 끝나면 가운데 버튼을 누르세요.';
+  keepAwake(true);
+  runLive();
+}
+function runLive() {
+  rec = new SR();
+  rec.lang = 'ko-KR';
+  rec.interimResults = true;
+  rec.continuous = !isAndroid;   // 안드로이드는 한 문장씩 받고 자동으로 다시 시작
+  liveSession = ''; liveInterim = '';
+  rec.onresult = e => {
+    let fin = '', inter = '';
+    for (let i = 0; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) fin += t.trim() + ' '; else inter += t;
+    }
+    liveSession = fin; liveInterim = inter;
+    renderLive();
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('마이크 권한을 허용해 주세요'); stopLive(); }
+    else if (e.error === 'network') { toast('인터넷 연결이 필요해요'); stopLive(); }
+  };
+  rec.onend = () => {
+    liveFinal += liveSession; liveSession = ''; liveInterim = '';
+    renderLive();
+    if (liveOn) setTimeout(() => { if (liveOn) { try { runLive(); } catch (e) {} } }, 150);
+  };
+  try { rec.start(); } catch (e) {}
+}
+function stopLive() {
+  liveOn = false;
+  if (rec) try { rec.stop(); } catch (e) {}
+  $('liveBtn').classList.remove('on');
+  $('liveHint').textContent = '멈췄어요. 다시 누르면 이어서 받아써요.';
+  keepAwake(false);
+}
+$('liveBtn').onclick = () => liveOn ? stopLive() : startLive();
+$('liveClear').onclick = () => { if (!(liveFinal + liveSession).trim() || confirm('받아쓴 글을 지울까요?')) { liveFinal = ''; liveSession = ''; liveInterim = ''; renderLive(); } };
+$('saveLive').onclick = () => {
+  const text = (liveFinal + liveSession).trim(); if (!text) return toast('저장할 글이 없어요');
+  saveHist({ title: '받아쓰기 ' + nowStr(), text, source: '실시간 받아쓰기' });
+  toast('기록에 저장했어요');
+};
+
+/* ---------- 공통 버튼 ---------- */
+const getText = src => src === 'live' ? (liveFinal + liveSession).trim() : $('result').value.trim();
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+  const text = getText(b.dataset.src);
+  if (!text) return toast('아직 글이 없어요');
+  if (b.dataset.act === 'copy') copyText(text);
+  if (b.dataset.act === 'share') shareText(text);
+  if (b.dataset.act === 'txt') download(new Blob([text], { type: 'text/plain;charset=utf-8' }), (audioName || '녹취') + '.txt');
+});
+function copyText(text) {
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('복사했어요'), () => fallbackCopy(text));
+  else fallbackCopy(text);
+}
+function fallbackCopy(text) {
+  const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+  try { document.execCommand('copy'); toast('복사했어요'); } catch (e) { toast('복사하지 못했어요'); }
+  t.remove();
+}
+function shareText(text) {
+  if (navigator.share) navigator.share({ text }).catch(() => {});
+  else copyText(text);
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- 기록 (localStorage) ---------- */
+const KEY = 'v2t-history';
+const loadHist = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+function saveHist({ id, title, text, source }) {
+  const list = loadHist();
+  const found = id && list.find(x => x.id === id);
+  if (found) { found.text = text; found.date = nowStr(); }
+  else { id = Date.now().toString(36); list.unshift({ id, title, text, source, date: nowStr() }); }
+  try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 200))); } catch (e) { toast('저장 공간이 부족해요'); }
+  return id;
+}
+function renderHist() {
+  const list = loadHist(), box = $('histList');
+  if (!list.length) { box.innerHTML = '<div class="empty">아직 저장한 기록이 없어요.</div>'; return; }
+  box.innerHTML = '';
+  list.forEach(it => {
+    const d = document.createElement('div'); d.className = 'item';
+    d.innerHTML = '<div class="meta"></div><div class="txt"></div><div class="acts"><button data-a="open">펼치기</button><button data-a="copy">복사</button><button data-a="share">공유</button><button data-a="del">삭제</button></div>';
+    d.querySelector('.meta').textContent = `${it.date} · ${it.source} · ${it.title}`;
+    d.querySelector('.txt').textContent = it.text;
+    d.querySelector('[data-a=open]').onclick = e => { d.classList.toggle('open'); e.target.textContent = d.classList.contains('open') ? '접기' : '펼치기'; };
+    d.querySelector('[data-a=copy]').onclick = () => copyText(it.text);
+    d.querySelector('[data-a=share]').onclick = () => shareText(it.text);
+    d.querySelector('[data-a=del]').onclick = () => {
+      if (!confirm('이 기록을 지울까요?')) return;
+      localStorage.setItem(KEY, JSON.stringify(loadHist().filter(x => x.id !== it.id)));
+      if (lastSavedId === it.id) lastSavedId = null;
+      renderHist();
+    };
+    box.appendChild(d);
+  });
+}
+</script>
+</body>
+</html>
