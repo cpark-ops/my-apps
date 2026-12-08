@@ -148,6 +148,71 @@ function loadScript(src, ms) {
 }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+/* ---------- 우회 연결: MQTT 중계 (WebRTC가 막힌 와이파이용) ----------
+   TV와 폰 모두 공개 중계 서버 전부에 붙고, 폰은 가장 먼저 붙은 서버로 보낸다(보통 가장 가까운 곳).
+   주고받는 건 방 번호와 버튼 신호뿐. */
+var BROKERS = ['wss://broker-cn.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+var TOPIC = 'bultoon-bee/v1/';
+function mqttClient(urls, subs, onMsg, onState) {
+  if (!window.WebSocket || !window.TextEncoder || !window.TextDecoder || !window.Uint8Array) return null;
+  var te = new TextEncoder(), td = new TextDecoder();
+  var ws = null, buf = new Uint8Array(0), ui = 0, pingT = 0, openT = 0, retryT = 0, closed = false, pid = 1, backoff = 1500;
+  var api = { alive: false, failedOnce: false, url: '' };
+  function str(s) { var b = te.encode(s), o = new Uint8Array(b.length + 2); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
+  function cat(list) { var n = 0, i = 0, o; list.forEach(function (a) { n += a.length; }); o = new Uint8Array(n); list.forEach(function (a) { o.set(a, i); i += a.length; }); return o; }
+  function pkt(head, body) { var n = body.length, lb = []; do { var d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; lb.push(d); } while (n > 0); return cat([new Uint8Array([head]), new Uint8Array(lb), body]); }
+  function raw(b) { if (ws && ws.readyState === 1) { try { ws.send(b); return true; } catch (e) {} } return false; }
+  function setState(a) { if (api.alive === a) return; api.alive = a; if (onState) onState(a, api); }
+  function kill() {
+    clearInterval(pingT); clearTimeout(openT);
+    if (ws) { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch (e) {} ws = null; }
+    buf = new Uint8Array(0); setState(false);
+  }
+  function fail() {
+    kill(); api.failedOnce = true; if (closed) return;
+    ui = (ui + 1) % urls.length;
+    clearTimeout(retryT); retryT = setTimeout(connect, ui === 0 ? backoff : 300);
+    if (ui === 0) backoff = Math.min(10000, backoff * 1.6);
+  }
+  function connect() {
+    if (closed) return;
+    api.url = urls[ui];
+    try { ws = new WebSocket(api.url, 'mqtt'); } catch (e) { fail(); return; }
+    ws.binaryType = 'arraybuffer';
+    openT = setTimeout(fail, 6000);
+    ws.onopen = function () { raw(pkt(0x10, cat([str('MQTT'), new Uint8Array([4, 2, 0, 30]), str('bee' + Math.random().toString(36).slice(2, 12))]))); };
+    ws.onmessage = function (e) { if (typeof e.data === 'string') return; buf = cat([buf, new Uint8Array(e.data)]); parse(); };
+    ws.onclose = fail; ws.onerror = fail;
+  }
+  function parse() {
+    while (ws && buf.length >= 2) {
+      var mul = 1, n = 0, i = 1, d;
+      do { if (i >= buf.length) return; d = buf[i++]; n += (d & 127) * mul; mul *= 128; } while (d & 128);
+      if (buf.length < i + n) return;
+      var head = buf[0], body = buf.slice(i, i + n), type = head >> 4;
+      buf = buf.slice(i + n);
+      if (type === 2) {                       // CONNACK
+        if (body[1] !== 0) { fail(); return; }
+        clearTimeout(openT); backoff = 1500;
+        var parts = [new Uint8Array([pid >> 8, pid & 255])]; pid = pid % 65535 + 1;
+        subs.forEach(function (t) { parts.push(str(t), new Uint8Array([0])); });
+        raw(pkt(0x82, cat(parts)));          // SUBSCRIBE
+        pingT = setInterval(function () { raw(new Uint8Array([0xC0, 0])); }, 20000);
+        setState(true);
+      } else if (type === 3) {                // PUBLISH
+        var tl = (body[0] << 8) | body[1], topic = td.decode(body.subarray(2, 2 + tl)), off = 2 + tl, m = null;
+        if ((head >> 1) & 3) off += 2;
+        try { m = JSON.parse(td.decode(body.subarray(off))); } catch (e) {}
+        if (m && onMsg) onMsg(topic, m, api);
+      }
+    }
+  }
+  api.pub = function (topic, msg) { return api.alive && raw(pkt(0x30, cat([str(topic), te.encode(JSON.stringify(msg))]))); };
+  api.close = function () { closed = true; clearTimeout(retryT); kill(); };
+  connect();
+  return api;
+}
+
 if (JOIN) startPad(); else startTV();
 
 /* =====================================================================
@@ -464,7 +529,7 @@ function startTV() {
   var ov = $('#ov'), qrSvg = { A: null, B: null }, net = { ready: false, failed: false, id: null };
   function cardHTML(who) {
     var p = players[who], ax = axisOf(who);
-    var qr = qrSvg[who] ? qrSvg[who] : (net.failed ? '폰 연결을<br>쓸 수 없어요<br>리모컨으로 해요' : 'QR 준비 중…');
+    var qr = (qrSvg[who] && !net.failed) ? qrSvg[who] : (net.failed ?'폰 연결을<br>쓸 수 없어요<br>리모컨으로 해요' : 'QR 준비 중…');
     var st = p.conn ? '<div class="st ok">✔ 폰 연결됨</div>' : '<div class="st">폰 카메라로 찍으면 조종기!</div>';
     return '<div class="pcard ' + who + '"><div class="nm">' + PEOPLE[who].name + '</div><div class="rl">' + ARROWS[ax] + ' ' + AXNAME[ax] + ' 담당</div><div class="qr">' + qr + '</div>' + st + '</div>';
   }
@@ -567,15 +632,40 @@ function startTV() {
   document.addEventListener('keyup', function (e) { var km = keyAxis(e); if (km) press(km[0], km[1], false); });
   window.addEventListener('blur', releaseAll);
 
-  /* ---------- 폰 연결 (PeerJS) ---------- */
-  var players = { A: { conn: null }, B: { conn: null } }, peer = null;
+  /* ---------- 폰 연결 (PeerJS가 기본, 막히면 MQTT 중계) ---------- */
+  var players = { A: { conn: null }, B: { conn: null } }, peer = null, relays = [];
   function sendTo(who, msg) { var c = players[who].conn; if (c && c.open) { try { c.send(msg); } catch (e) {} } }
   function buzz(who) { sendTo(who, { t: 'buzz' }); }
-  function broadcast() {
-    ['A', 'B'].forEach(function (w) {
-      sendTo(w, { t: 'st', s: G.state, axis: axisOf(w), stage: G.stage ? G.stageIdx + 1 : 0, both: !!(players.A.conn && players.B.conn) });
-    });
+  function stMsg(w) { return { t: 'st', s: G.state, axis: axisOf(w), stage: G.stage ? G.stageIdx + 1 : 0, both: !!(players.A.conn && players.B.conn) }; }
+  function broadcast() { ['A', 'B'].forEach(function (w) { sendTo(w, stMsg(w)); }); }
+  function base() { return TOPIC + net.id; }
+  function startRelays() {
+    relays.forEach(function (r) { r.close(); });
+    relays = BROKERS.map(function (u) { return mqttClient([u], [base() + '/tv'], onRelay, updateNetFailed); }).filter(Boolean);
   }
+  function updateNetFailed() {
+    var f = !!net.peerFailed && !relays.some(function (r) { return r.alive; }) && relays.every(function (r) { return r.failedOnce; });
+    if (f !== net.failed) { net.failed = f; if (G.state === 'title') renderOverlay(); }
+  }
+  // 중계 서버끼리 이어져 있으면 같은 신호가 두 번 올 수 있어서, 메시지 번호(n)로 중복을 버린다.
+  function relayConn(r, who, cid, n) {
+    var c = { open: true, relay: r, cid: cid, last: now(), seq: n || 0, out: 0, k: Math.random().toString(36).slice(2, 8) };
+    c.send = function (m) { if (c.open) { m.n = ++c.out; m.k = c.k; c.relay.pub(base() + '/' + who, m); } };
+    c.close = function () { c.open = false; };
+    return c;
+  }
+  function onRelay(topic, d, r) {
+    if (topic !== base() + '/tv' || !d || typeof d !== 'object' || !d.c) return;
+    var who = d.p === 'B' ? 'B' : 'A', cur = players[who].conn;
+    if (cur && cur.relay && cur.cid === d.c) {
+      if (d.n && d.n <= cur.seq) { net.dup = (net.dup || 0) + 1; return; }
+      cur.seq = d.n || cur.seq; cur.relay = r; cur.last = now();
+      if (d.t === 'hello') sendTo(who, stMsg(who)); else onData(cur, d);
+    } else if (d.t === 'hello') onData(relayConn(r, who, d.c, d.n), d);
+  }
+  setInterval(function () {
+    ['A', 'B'].forEach(function (w) { var c = players[w].conn; if (c && c.relay && now() - c.last > 10000) { c.open = false; dropConn(c); } });
+  }, 1000);
   function joinUrl(who) { return location.href.split('#')[0].split('?')[0] + '?join=' + encodeURIComponent(net.id) + '&p=' + who; }
   function makeQR() {
     if (!window.qrcode || !net.id) return;
@@ -587,9 +677,9 @@ function startTV() {
   }
   function roomId() { var c = 'abcdefghjkmnpqrstuvwxyz23456789', s = ''; for (var i = 0; i < 6; i++) s += c[rnd(c.length)]; return 'bultoon-bee-' + s; }
   function initPeer(tries) {
-    if (!window.Peer) { net.failed = true; if (G.state === 'title') renderOverlay(); return; }
-    try { peer = new window.Peer(roomId(), { debug: 0 }); } catch (e) { net.failed = true; renderOverlay(); return; }
-    peer.on('open', function (id) { net.id = id; net.ready = true; net.failed = false; makeQR(); });
+    if (!window.Peer) { net.peerFailed = true; updateNetFailed(); return; }
+    try { peer = new window.Peer(net.id, { debug: 0 }); } catch (e) { net.peerFailed = true; updateNetFailed(); return; }
+    peer.on('open', function () { net.ready = true; net.peerFailed = false; updateNetFailed(); });
     peer.on('connection', function (conn) {
       conn.on('data', function (d) { onData(conn, d); });
       conn.on('close', function () { dropConn(conn); });
@@ -597,9 +687,12 @@ function startTV() {
     });
     peer.on('disconnected', function () { setTimeout(function () { try { if (peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500); });
     peer.on('error', function (err) {
-      if (err && (err.type === 'unavailable-id') && (tries || 0) < 4) { try { peer.destroy(); } catch (e) {} initPeer((tries || 0) + 1); return; }
+      if (err && (err.type === 'unavailable-id') && (tries || 0) < 4) {
+        try { peer.destroy(); } catch (e) {}
+        net.id = roomId(); startRelays(); makeQR(); initPeer((tries || 0) + 1); return;
+      }
       if (!net.ready && err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'browser-incompatible')) {
-        net.failed = true; if (G.state === 'title') renderOverlay();
+        net.peerFailed = true; updateNetFailed();
       }
     });
   }
@@ -629,8 +722,9 @@ function startTV() {
     } else if (d.t === 'start') okPressed();
   }
 
+  net.id = roomId(); startRelays();
   loadScript(LIB_QR).then(function () { makeQR(); });
-  loadScript(LIB_PEER).then(function (ok) { if (ok) initPeer(0); else { net.failed = true; if (G.state === 'title') renderOverlay(); } });
+  loadScript(LIB_PEER).then(function (ok) { if (ok) initPeer(0); else { net.peerFailed = true; updateNetFailed(); } });
 
   /* ---------- 그리기 ---------- */
   var cv = $('#cv'), ctx = cv.getContext('2d'), DPR = 1, VW = 0, VH = 0, bgPat = null;
@@ -822,6 +916,7 @@ function startTV() {
   // 점검용 (화면 동작에는 영향 없음)
   window.__bee = {
     G: G, held: held, press: press, ok: okPressed, back: backPressed, axisOf: axisOf, players: players, net: net,
+    relays: function () { return relays.map(function (r) { return r.url + (r.alive ? ' 연결' : ' 끊김'); }); },
     path: function () { var st = G.stage, b = G.bee; if (!st) return null; var targets = st.honey.filter(function (h) { return !h.got; }); var tgt = targets.length ? targets[0] : st.goal; return pathTo(bfs(st.g, b.x, b.y), tgt.x, tgt.y); }
   };
 }
@@ -835,10 +930,24 @@ function startPad() {
   var me = PEOPLE[WHO];
   $('#padWho').textContent = me.name; $('#padWho').style.color = me.color;
   var axis = null, tvState = '', peer = null, conn = null, retryTimer = 0, wake = null, flashTimer = 0;
+  var mode = '', rtcTimer = 0, relays = [], relay = null, helloTimer = 0, lastTV = 0, CID = 'p' + Math.random().toString(36).slice(2, 10), BASE = TOPIC + JOIN;
+  var seq = 0, inK = '', inN = 0;
+  function onRelayMsg(t, d) {
+    if (d.k) { if (d.k === inK && d.n <= inN) return; inK = d.k; inN = d.n; }   // 중복 버리기
+    lastTV = now(); onTV(d);
+  }
 
   function status(s) { $('#padStatus').textContent = s; }
   function vib(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
-  function send(m) { if (conn && conn.open) { try { conn.send(m); } catch (e) {} } }
+  function activeRelay() {
+    if (relay && relay.alive) return relay;
+    relay = null; relays.forEach(function (r) { if (!relay && r.alive) relay = r; });
+    return relay;
+  }
+  function send(m) {
+    if (mode === 'rtc') { if (conn && conn.open) { try { conn.send(m); } catch (e) {} } }
+    else if (mode === 'relay' && activeRelay()) { m.c = CID; m.p = WHO; m.n = ++seq; relay.pub(BASE + '/tv', m); }
+  }
 
   function buildButtons(ax) {
     var box = $('#padBtns'); box.innerHTML = ''; box.className = ax;
@@ -886,31 +995,51 @@ function startPad() {
     clearTimeout(retryTimer);
     retryTimer = setTimeout(connect, 2000);
   }
+  // 1순위: WebRTC 직접 연결. 6초 안에 안 열리거나 오류가 나면 MQTT 중계로 넘어가고, 그 뒤로는 중계만 쓴다.
   function connect() {
+    if (mode === 'relay') return;
+    clearTimeout(rtcTimer); clearTimeout(retryTimer);
     try { if (peer) peer.destroy(); } catch (e) {}
+    peer = null; conn = null; mode = '';
+    if (!window.Peer) { useRelay(); return; }
     status('TV에 연결하는 중…');
-    peer = new window.Peer({ debug: 0 });
+    try { peer = new window.Peer({ debug: 0 }); } catch (e) { useRelay(); return; }
+    rtcTimer = setTimeout(useRelay, 6000);
     peer.on('open', function () {
-      conn = peer.connect(JOIN, { reliable: true });
-      conn.on('open', function () { send({ t: 'hello', p: WHO }); status('연결됨 ✔'); });
-      conn.on('data', onTV);
-      conn.on('close', function () { status('연결이 끊겼어요 · 다시 연결 중…'); retry(); });
-      conn.on('error', function () { retry(); });
+      var c = conn = peer.connect(JOIN, { reliable: true });
+      c.on('open', function () { if (mode === 'relay') return; clearTimeout(rtcTimer); mode = 'rtc'; send({ t: 'hello', p: WHO }); status('연결됨 ✔'); });
+      c.on('data', function (d) { if (mode === 'rtc') onTV(d); });
+      c.on('close', function () { if (mode !== 'rtc') return; mode = ''; status('연결이 끊겼어요 · 다시 연결 중…'); retry(); });
+      c.on('error', function () { if (mode === 'rtc') { mode = ''; retry(); } });
     });
-    peer.on('error', function (err) {
-      if (err && err.type === 'peer-unavailable') status('방을 찾을 수 없어요. TV 화면의 QR을 다시 찍어 주세요');
-      else status('연결이 불안정해요 · 다시 연결 중…');
-      retry();
-    });
+    peer.on('error', function () { if (mode === '') useRelay(); });
+  }
+  function useRelay() {
+    if (mode === 'relay') return;
+    clearTimeout(rtcTimer); clearTimeout(retryTimer);
+    try { if (peer) peer.destroy(); } catch (e) {}
+    peer = null; conn = null; mode = 'relay';
+    status('TV에 연결하는 중… (우회 연결)');
+    var since = now();
+    if (!relays.length) relays = BROKERS.map(function (u) {
+      return mqttClient([u], [BASE + '/' + WHO], onRelayMsg,
+        function (alive, r) { if (alive && !(relay && relay.alive)) { relay = r; send({ t: 'hello' }); } });
+    }).filter(Boolean);
+    if (!relays.length) { status('이 폰에서는 연결할 수 없어요. 리모컨으로 해 주세요'); return; }
+    clearInterval(helloTimer);
+    helloTimer = setInterval(function () {
+      send({ t: 'hello' });
+      if (now() - Math.max(lastTV, since) > 9000) status(lastTV ? '연결이 끊겼어요 · 다시 연결 중…' : '방을 찾을 수 없어요. TV 화면의 QR을 다시 찍어 주세요');
+    }, 3000);
   }
   buildButtons(WHO === 'A' ? 'v' : 'h'); axis = null;
-  loadScript(LIB_PEER).then(function (ok) {
-    if (!ok || !window.Peer) { status('연결 도구를 불러오지 못했어요. 새로고침해 주세요'); return; }
-    connect();
+  loadScript(LIB_PEER).then(function () { connect(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    if (mode === 'relay') send({ t: 'hello' }); else if (!conn || !conn.open) connect();
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && (!conn || !conn.open)) connect(); });
 
-  window.__pad = { send: send, state: function () { return { axis: axis, tv: tvState, open: !!(conn && conn.open) }; } };
+  window.__pad = { send: send, state: function () { return { axis: axis, tv: tvState, mode: mode, open: mode === 'rtc' ? !!(conn && conn.open) : !!(activeRelay() && now() - lastTV < 9000), broker: relay ? relay.url : '' }; } };
 }
 })();
 </script>
