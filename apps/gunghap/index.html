@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>💞 우리 궁합</title>
+<meta name="theme-color" content="#1a1020">
+<style>
+  :root { --bg:#1a1020; --card:#251830; --line:#3a2846; --text:#f6eef8; --sub:#b6a3bf; --pink:#ff5c93; --pink2:#ff9ac0; --gold:#ffd36b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(circle at 50% -10%, #3a1838 0, var(--bg) 55%); background-attachment:fixed; color:var(--text);
+    font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; -webkit-tap-highlight-color:transparent; min-height:100vh; }
+  .wrap { max-width:520px; margin:0 auto; padding:16px 16px 48px; }
+  .back { color:var(--sub); font-size:13px; text-decoration:none; }
+  h1 { font-size:24px; margin:8px 0 2px; text-align:center; }
+  .lead { text-align:center; color:var(--sub); font-size:13px; margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .hide { display:none !important; }
+  .person { display:grid; grid-template-columns:1fr; gap:8px; }
+  .person .who { font-size:14px; font-weight:700; color:var(--pink2); }
+  input { width:100%; background:#170e1d; color:var(--text); border:1px solid var(--line); border-radius:11px; padding:13px; font-size:17px; font-family:inherit; }
+  input:focus { outline:none; border-color:var(--pink); }
+  input[type=date] { min-height:50px; }
+  .lbl { font-size:12px; color:var(--sub); margin:2px 0 -4px; }
+  .mid { display:flex; justify-content:center; align-items:center; gap:10px; margin:-2px 0 10px; }
+  .mid .heart { font-size:26px; animation:beat 1.4s infinite; }
+  .mid button { border:1px solid var(--line); background:var(--card); color:var(--sub); border-radius:20px; padding:6px 12px; font-size:13px; }
+  @keyframes beat { 0%,100%{transform:scale(1)} 15%{transform:scale(1.25)} 30%{transform:scale(1)} 45%{transform:scale(1.15)} }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:16px; font-size:17px; font-weight:800; color:#fff;
+    background:linear-gradient(135deg,#ff5c93,#ff7a5c); box-shadow:0 6px 20px rgba(255,92,147,.35); }
+  .btn.gray { background:#3a2846; box-shadow:none; font-weight:600; font-size:15px; padding:13px; }
+  .row { display:flex; gap:8px; margin-top:10px; }
+  .row .btn { flex:1; }
+  .note { text-align:center; color:var(--sub); font-size:12px; margin-top:10px; }
+
+  /* 결과 */
+  .score-box { text-align:center; padding:22px 12px 18px; }
+  .names { font-size:18px; font-weight:700; }
+  .names .h { color:var(--pink); margin:0 6px; }
+  .big-heart { position:relative; width:180px; height:165px; margin:14px auto 6px; }
+  .big-heart svg { width:100%; height:100%; filter:drop-shadow(0 8px 24px rgba(255,92,147,.45)); }
+  .big-heart .pct { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding-bottom:14px;
+    font-size:44px; font-weight:900; color:#fff; font-variant-numeric:tabular-nums; }
+  .big-heart .pct small { font-size:22px; margin-left:2px; }
+  .verdict { font-size:20px; font-weight:800; margin-top:4px; }
+  .msg { color:var(--sub); font-size:15px; line-height:1.6; margin-top:6px; }
+  .h2 { font-size:16px; font-weight:800; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+  .h2 .s { color:var(--pink2); font-size:20px; }
+  .pyr { display:flex; flex-direction:column; align-items:center; gap:5px; margin:6px 0 4px; }
+  .pyr .r { display:flex; gap:5px; opacity:0; transform:translateY(-4px); transition:all .3s; }
+  .pyr .r.on { opacity:1; transform:none; }
+  .pyr .c { width:32px; height:32px; border-radius:9px; background:#170e1d; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; }
+  .pyr .c.a { color:#ff9ac0; }
+  .pyr .c.b { color:#9ad0ff; }
+  .pyr .c.ch { background:none; border:0; font-size:16px; height:24px; }
+  .pyr .r.last .c { background:var(--pink); border-color:var(--pink); color:#fff; }
+  .two { display:flex; gap:8px; margin-top:10px; }
+  .two div { flex:1; background:#170e1d; border-radius:12px; padding:10px; text-align:center; font-size:12px; color:var(--sub); line-height:1.5; }
+  .two b { display:block; font-size:20px; color:var(--text); }
+  .pair { display:flex; align-items:center; justify-content:center; gap:14px; font-size:15px; margin:4px 0 10px; }
+  .pair .e { font-size:34px; display:block; text-align:center; }
+  .pair .x { color:var(--pink); font-size:20px; }
+  .tag { display:inline-block; background:#3a2846; color:var(--gold); border-radius:20px; padding:4px 12px; font-size:13px; font-weight:700; margin-bottom:6px; }
+  .desc { font-size:14px; line-height:1.65; color:#ddd0e3; }
+  .bar { height:8px; background:#170e1d; border-radius:4px; overflow:hidden; margin-top:10px; }
+  .bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,#ff5c93,#ffb36b); transition:width 1s ease-out; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#f6eef8; color:#111; padding:10px 16px; border-radius:20px; font-size:14px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:9; }
+  .toast.on { opacity:1; }
+  .hearts { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:5; }
+  .hearts span { position:absolute; bottom:-30px; animation:float 2.6s ease-out forwards; }
+  @keyframes float { to { transform:translateY(-110vh) rotate(25deg); opacity:0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../../">← 내 앱 목록</a>
+  <h1>💞 우리 궁합</h1>
+  <p class="lead">이름 · 띠 · 별자리로 보는 재미 궁합</p>
+
+  <!-- 입력 -->
+  <section id="form">
+    <div class="card person">
+      <div class="who">🙋 첫 번째 사람</div>
+      <input id="n1" placeholder="이름 (한글, 예: 김민수)" maxlength="6" autocomplete="off">
+      <div class="lbl">생일 (선택 · 넣으면 띠·별자리 궁합도 봐요)</div>
+      <input id="d1" type="date" min="1920-01-01" max="2030-12-31">
+    </div>
+    <div class="mid"><span class="heart">💗</span><button id="swap">⇅ 바꾸기</button></div>
+    <div class="card person">
+      <div class="who">🙋 두 번째 사람</div>
+      <input id="n2" placeholder="이름 (한글, 예: 이지은)" maxlength="6" autocomplete="off">
+      <div class="lbl">생일 (선택)</div>
+      <input id="d2" type="date" min="1920-01-01" max="2030-12-31">
+    </div>
+    <button class="btn" id="go">💘 궁합 보기</button>
+    <div class="note">입력한 이름과 생일은 어디에도 저장하거나 보내지 않아요.</div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="result" class="hide">
+    <div class="card score-box">
+      <div class="names"><span id="rn1"></span><span class="h">♥</span><span id="rn2"></span></div>
+      <div class="big-heart">
+        <svg viewBox="0 0 100 92"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5c93"/><stop offset="1" stop-color="#ff7a5c"/></linearGradient></defs>
+          <path fill="url(#g)" d="M50 90 C20 68 2 50 2 28 C2 12 14 2 28 2 C38 2 46 8 50 16 C54 8 62 2 72 2 C86 2 98 12 98 28 C98 50 80 68 50 90 Z"/></svg>
+        <div class="pct"><span id="pct">0</span><small>%</small></div>
+      </div>
+      <div class="verdict" id="verdict"></div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card">
+      <div class="h2">✍️ 이름 궁합 <span class="s" id="nameScore"></span></div>
+      <div class="desc">두 이름을 번갈아 적고, 글자 획수를 이웃끼리 더해 끝자리만 남겨요.</div>
+      <div class="pyr" id="pyr"></div>
+      <div class="two">
+        <div><span id="lab1"></span><b id="s12"></b></div>
+        <div><span id="lab2"></span><b id="s21"></b></div>
+      </div>
+    </div>
+
+    <div class="card" id="ttiCard">
+      <div class="h2">🐾 띠 궁합 <span class="s" id="ttiScore"></span></div>
+      <div class="pair" id="ttiPair"></div>
+      <div class="center" style="text-align:center"><span class="tag" id="ttiTag"></span></div>
+      <div class="desc" id="ttiDesc"></div>
+      <div class="bar"><i id="ttiBar"></i></div>
+    </div>
+
+    <div class="card" id="starCard">
+      <div class="h2">✨ 별자리 궁합 <span class="s" id="starScore"></span></div>
+      <div class="pair" id="starPair"></div>
+      <div style="text-align:center"><span class="tag" id="starTag"></span></div>
+      <div class="desc" id="starDesc"></div>
+      <div class="bar"><i id="starBar"></i></div>
+    </div>
+
+    <div class="card hide" id="noDate">
+      <div class="desc">💡 생일을 넣으면 <b>띠 궁합</b>과 <b>별자리 궁합</b>까지 합쳐서 더 자세히 볼 수 있어요.</div>
+    </div>
+
+    <div class="row">
+      <button class="btn gray" id="share">📤 결과 공유</button>
+      <button class="btn gray" id="again">🔁 다시 하기</button>
+    </div>
+    <div class="note">재미로 보는 궁합이에요. 진짜 궁합은 서로의 마음이 정해요 😊</div>
+  </section>
+</div>
+<div class="hearts" id="hearts"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 1800); };
+
+/* ---------- 한글 획수 ---------- */
+// 초성 ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ
+const CHO  = [2,4,2,3,6,5,4,4,8,2,4,1,3,6,4,3,4,4,3];
+// 중성 ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ
+const JUNG = [2,3,3,4,2,3,3,4,2,4,5,3,3,2,4,5,3,3,1,2,1];
+// 종성 (없음)ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ
+const JONG = [0,2,4,4,2,5,5,3,5,7,9,9,7,9,9,8,4,4,6,2,4,1,3,4,3,4,4,3];
+function strokes(ch) {
+  const c = ch.charCodeAt(0) - 0xAC00;
+  if (c < 0 || c > 11171) return null;
+  return CHO[Math.floor(c / 588)] + JUNG[Math.floor((c % 588) / 28)] + JONG[c % 28];
+}
+const hangulOnly = s => [...(s || '')].filter(ch => strokes(ch) !== null);
+
+function nameMatch(a, b) {
+  const seq = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i]) seq.push({ ch: a[i], v: strokes(a[i]), who: 'a' });
+    if (b[i]) seq.push({ ch: b[i], v: strokes(b[i]), who: 'b' });
+  }
+  const rows = [seq.map(x => x.v % 10)];
+  while (rows[rows.length - 1].length > 2) {
+    const r = rows[rows.length - 1];
+    rows.push(r.slice(1).map((v, i) => (v + r[i]) % 10));
+  }
+  const last = rows[rows.length - 1];
+  let score = last.length === 2 ? last[0] * 10 + last[1] : last[0] * 10;
+  if (score === 0) score = 100; // 00은 100%로
+  return { seq, rows, score };
+}
+
+/* ---------- 띠 ---------- */
+const TTI = [['쥐','🐭'],['소','🐮'],['호랑이','🐯'],['토끼','🐰'],['용','🐲'],['뱀','🐍'],['말','🐴'],['양','🐑'],['원숭이','🐵'],['닭','🐔'],['개','🐶'],['돼지','🐷']];
+const ttiOf = y => ((y - 4) % 12 + 12) % 12;
+const WONJIN = [[0,7],[1,6],[2,9],[3,8],[4,11],[5,10]];
+function ttiMatch(i, j) {
+  const d = Math.abs(i - j);
+  if (i === j) return { score: 80, tag: '같은 띠', desc: '성격과 생각하는 방식이 닮아 금방 친해져요. 고집이 부딪칠 땐 한 발씩 양보하면 최고의 짝이에요.' };
+  if ((i + j) % 12 === 1) return { score: 93, tag: '육합 · 찰떡궁합', desc: '서로에게 꼭 필요한 부분을 채워 주는 사이예요. 함께 있으면 편안하고 힘이 나요.' };
+  if (d % 4 === 0) return { score: 95, tag: '삼합 · 최고의 궁합', desc: '목표와 리듬이 잘 맞아 무엇을 해도 손발이 척척 맞아요. 함께할수록 운이 커지는 궁합이에요.' };
+  if (WONJIN.some(([a, b]) => (a === i && b === j) || (a === j && b === i))) return { score: 52, tag: '원진 · 밀당 궁합', desc: '괜히 서운한 일이 생기기 쉬운 사이예요. 작은 일도 말로 꺼내 풀면 오히려 단단해져요.' };
+  if (d === 6) return { score: 48, tag: '충 · 반대가 끌리는 궁합', desc: '성격이 정반대라 부딪치기 쉽지만, 그만큼 서로 배울 점이 많아요. 다름을 인정하면 강한 팀이 돼요.' };
+  return { score: 72, tag: '무난한 궁합', desc: '크게 부딪치는 일 없이 편안한 사이예요. 함께 보내는 시간이 쌓일수록 더 잘 맞아져요.' };
+}
+
+/* ---------- 별자리 ---------- */
+// [이름, 이모지, 끝나는 날(월*100+일), 원소]
+const STARS = [
+  ['염소자리','♑',119,'흙'],['물병자리','♒',218,'공기'],['물고기자리','♓',320,'물'],['양자리','♈',419,'불'],
+  ['황소자리','♉',520,'흙'],['쌍둥이자리','♊',621,'공기'],['게자리','♋',722,'물'],['사자자리','♌',822,'불'],
+  ['처녀자리','♍',922,'흙'],['천칭자리','♎',1022,'공기'],['전갈자리','♏',1121,'물'],['사수자리','♐',1221,'불']
+];
+function starOf(m, d) {
+  const md = m * 100 + d;
+  const s = STARS.find(s => md <= s[2]);
+  return s || STARS[0]; // 12/22 이후는 염소자리
+}
+const EL = { '불':'🔥', '흙':'🌱', '공기':'🌬️', '물':'💧' };
+function starMatch(a, b) {
+  const x = a[3], y = b[3];
+  if (x === y) return { score: 92, tag: `${x} + ${y} · 같은 원소`, desc: '세상을 보는 눈이 비슷해 말이 잘 통해요. 함께 있으면 자연스럽고 편안한 사이예요.' };
+  const table = {
+    '공기불': [86, '서로 불을 지피는 궁합', '함께 있으면 아이디어와 에너지가 넘쳐요. 새로운 일을 같이 시작하기 좋은 짝이에요.'],
+    '물흙':   [86, '서로를 키워 주는 궁합', '한쪽은 든든하고 한쪽은 따뜻해요. 오래갈수록 깊어지는 안정적인 관계예요.'],
+    '불흙':   [64, '속도가 다른 궁합', '한 명은 빠르고 한 명은 신중해요. 서로의 속도를 존중하면 균형이 딱 맞아요.'],
+    '공기물': [62, '머리와 마음의 궁합', '생각형과 감성형의 만남이에요. 서로의 표현 방식을 이해하면 훨씬 가까워져요.'],
+    '물불':   [56, '뜨겁고 차가운 궁합', '끌림이 강한 만큼 감정 기복도 있어요. 한 박자 쉬고 대화하면 멋진 짝이 돼요.'],
+    '공기흙': [58, '현실과 상상의 궁합', '계획파와 자유파의 만남이에요. 서로 부족한 면을 채워 주면 좋은 팀이 돼요.']
+  };
+  const key = [x, y].sort((p, q) => p.localeCompare(q, 'ko')).join('');
+  const r = table[key] || [65, '무난한 궁합', '서로 조금씩 맞춰 가면 좋은 사이가 될 수 있어요.'];
+  return { score: r[0], tag: `${x} + ${y} · ${r[1]}`, desc: r[2] };
+}
+
+/* ---------- 종합 ---------- */
+function verdictOf(s) {
+  if (s >= 90) return ['천생연분 💞', '말하지 않아도 마음이 통하는 사이예요. 이런 인연은 흔치 않아요!'];
+  if (s >= 75) return ['아주 잘 맞아요 💕', '함께하면 웃을 일이 많은 궁합이에요. 지금처럼만 지내면 최고예요.'];
+  if (s >= 60) return ['좋은 궁합 💗', '기본 궁합이 좋아요. 서로 조금씩 맞춰 가면 더 단단해져요.'];
+  if (s >= 40) return ['노력형 궁합 🤝', '다른 점이 많지만 그게 오히려 매력이에요. 대화가 열쇠예요.'];
+  return ['반전 궁합 😆', '숫자는 재미일 뿐! 진짜 궁합은 함께 쌓는 시간이 만들어요.'];
+}
+
+function parseDate(v) {
+  if (!v) return null;
+  const [y, m, d] = v.split('-').map(Number);
+  return y ? { y, m, d } : null;
+}
+
+$('swap').onclick = () => {
+  [$('n1').value, $('n2').value] = [$('n2').value, $('n1').value];
+  [$('d1').value, $('d2').value] = [$('d2').value, $('d1').value];
+};
+
+$('go').onclick = () => {
+  const n1 = $('n1').value.trim(), n2 = $('n2').value.trim();
+  const a = hangulOnly(n1), b = hangulOnly(n2);
+  if (!a.length || !b.length) { toast('두 사람 이름을 한글로 넣어 주세요'); (!a.length ? $('n1') : $('n2')).focus(); return; }
+  const d1 = parseDate($('d1').value), d2 = parseDate($('d2').value);
+  showResult(a, b, d1, d2);
+};
+
+$('again').onclick = () => {
+  $('result').classList.add('hide'); $('form').classList.remove('hide');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+let shareText = '';
+$('share').onclick = () => {
+  const data = { title: '우리 궁합', text: shareText, url: location.href.split('#')[0].split('?')[0] };
+  if (navigator.share) navigator.share(data).catch(() => {});
+  else navigator.clipboard.writeText(shareText + '\n' + data.url).then(() => toast('결과를 복사했어요'), () => toast('공유하지 못했어요'));
+};
+
+function showResult(a, b, d1, d2) {
+  const A = a.join(''), B = b.join('');
+  $('form').classList.add('hide'); $('result').classList.remove('hide');
+  window.scrollTo({ top: 0 });
+  $('rn1').textContent = A; $('rn2').textContent = B;
+
+  // 이름 궁합 (양쪽 방향)
+  const m12 = nameMatch(a, b), m21 = nameMatch(b, a);
+  const nameScore = Math.round((m12.score + m21.score) / 2);
+  $('nameScore').textContent = nameScore + '%';
+  $('lab1').textContent = `${A} → ${B}`; $('s12').textContent = m12.score + '%';
+  $('lab2').textContent = `${B} → ${A}`; $('s21').textContent = m21.score + '%';
+  drawPyramid(m12);
+
+  // 띠 · 별자리
+  const parts = [{ s: nameScore, w: 0.4 }];
+  const hasDates = d1 && d2;
+  $('ttiCard').classList.toggle('hide', !hasDates);
+  $('starCard').classList.toggle('hide', !hasDates);
+  $('noDate').classList.toggle('hide', !!hasDates);
+  if (hasDates) {
+    const t1 = ttiOf(d1.y), t2 = ttiOf(d2.y), tm = ttiMatch(t1, t2);
+    $('ttiPair').innerHTML = `<div><span class="e">${TTI[t1][1]}</span>${TTI[t1][0]}띠</div><span class="x">♥</span><div><span class="e">${TTI[t2][1]}</span>${TTI[t2][0]}띠</div>`;
+    $('ttiTag').textContent = tm.tag; $('ttiDesc').textContent = tm.desc; $('ttiScore').textContent = tm.score + '%';
+    const s1 = starOf(d1.m, d1.d), s2 = starOf(d2.m, d2.d), sm = starMatch(s1, s2);
+    $('starPair').innerHTML = `<div><span class="e">${s1[1]}</span>${s1[0]} ${EL[s1[3]]}</div><span class="x">♥</span><div><span class="e">${s2[1]}</span>${s2[0]} ${EL[s2[3]]}</div>`;
+    $('starTag').textContent = sm.tag; $('starDesc').textContent = sm.desc; $('starScore').textContent = sm.score + '%';
+    $('ttiBar').style.width = '0'; $('starBar').style.width = '0';
+    setTimeout(() => { $('ttiBar').style.width = tm.score + '%'; $('starBar').style.width = sm.score + '%'; }, 300);
+    parts.push({ s: tm.score, w: 0.3 }, { s: sm.score, w: 0.3 });
+  }
+  const total = Math.round(parts.reduce((t, p) => t + p.s * p.w, 0) / parts.reduce((t, p) => t + p.w, 0));
+  const [v, msg] = verdictOf(total);
+  $('verdict').textContent = ''; $('msg').textContent = '';
+  countUp(total, () => { $('verdict').textContent = v; $('msg').textContent = msg; if (total >= 75) burstHearts(); });
+  shareText = `💞 ${A} ♥ ${B} 궁합은 ${total}%! ${v}`;
+}
+
+function drawPyramid(m) {
+  const box = $('pyr'); box.innerHTML = '';
+  const head = document.createElement('div'); head.className = 'r on';
+  m.seq.forEach(x => { const c = document.createElement('div'); c.className = 'c ch ' + x.who; c.textContent = x.ch; head.appendChild(c); });
+  box.appendChild(head);
+  m.rows.forEach((r, i) => {
+    const row = document.createElement('div'); row.className = 'r' + (i === m.rows.length - 1 ? ' last' : '');
+    r.forEach((v, k) => { const c = document.createElement('div'); c.className = 'c' + (i === 0 ? ' ' + m.seq[k].who : ''); c.textContent = v; row.appendChild(c); });
+    box.appendChild(row);
+    setTimeout(() => row.classList.add('on'), 250 + i * 280);
+  });
+}
+
+function countUp(target, done) {
+  const el = $('pct'), t0 = Date.now(), dur = 1400;
+  clearInterval(countUp._t);
+  countUp._t = setInterval(() => {
+    const p = Math.min(1, (Date.now() - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(target * e);
+    if (p >= 1) { clearInterval(countUp._t); done && done(); }
+  }, 30);
+}
+
+function burstHearts() {
+  const box = $('hearts');
+  const em = ['💗','💕','💞','💖','❤️'];
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('span');
+    s.textContent = em[i % em.length];
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.fontSize = 16 + Math.random() * 18 + 'px';
+    s.style.animationDelay = Math.random() * 0.6 + 's';
+    box.appendChild(s);
+    setTimeout(() => s.remove(), 3400);
+  }
+}
+
+// 엔터로 바로 보기
+['n1', 'n2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); }));
+</script>
+</body>
+</html>
